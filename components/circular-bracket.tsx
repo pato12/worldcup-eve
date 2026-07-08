@@ -25,7 +25,11 @@ import {
   useProximityField,
 } from "@/hooks/use-proximity-field";
 import type { CellPath } from "@/lib/predictions/team-path";
-import { type KnockoutMatch, matchByNumber } from "@/lib/tournament";
+import {
+  type KnockoutMatch,
+  matchByNumber,
+  venueTimeZone,
+} from "@/lib/tournament";
 
 // The knockout bracket as a ring, in the spirit of the source artwork: the 32
 // Round-of-32 teams around the outside, connectors merging inward to the trophy
@@ -290,19 +294,22 @@ const ROUND_NAME: Record<string, string> = {
   FINAL: "Final",
 };
 
-// "2026-07-01T19:00:00Z" → "Jul 1". Date only (no time), pinned to UTC so the
-// calendar day is stable across timezones.
-const matchDateLabel = (kickoffAt: string) =>
+// "2026-07-01T19:00:00Z" → "Jul 1", as the calendar day at the venue. A late
+// UTC kickoff can fall on the previous local day, so a venue-less fallback to
+// UTC would show the wrong date for those matches.
+const matchDateLabel = (kickoffAt: string, timeZone: string) =>
   new Date(kickoffAt).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    timeZone: "UTC",
+    timeZone,
   });
 
-/** Which match a node belongs to, when it kicks off, and where it's played. */
+/** Which match a node belongs to, when it kicks off (venue-local day), and
+ *  where it's played. */
 function matchSubtitle(num: number): string {
   const m = matchByNumber[num];
-  return `${ROUND_NAME[m.round]} · #${num} · ${matchDateLabel(m.kickoffAt)} · ${m.venue}`;
+  const tz = venueTimeZone(m.venue) ?? "UTC";
+  return `${ROUND_NAME[m.round]} · #${num} · ${matchDateLabel(m.kickoffAt, tz)} · ${m.venue}`;
 }
 
 const pct = (v: number) => `${(v / SIZE) * 100}%`;
